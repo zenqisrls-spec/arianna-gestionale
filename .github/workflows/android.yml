@@ -20,12 +20,13 @@ jobs:
           java-version: '17'
 
       - name: Configura Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Configura Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
       - name: Compila APK
         working-directory: android
