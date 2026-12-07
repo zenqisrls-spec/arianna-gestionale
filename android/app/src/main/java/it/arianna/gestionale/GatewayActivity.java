@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 public class GatewayActivity extends Activity {
- EditText phone,body; TextView status; Button sms,wa;
+ EditText phone,body,endpoint,token; TextView status; Button sms,wa;
  static final String SENT="it.arianna.gateway.SENT", DELIVERED="it.arianna.gateway.DELIVERED";
  BroadcastReceiver receiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   String id=i.getStringExtra("id"); int part=i.getIntExtra("part",0), total=i.getIntExtra("total",1);
@@ -21,13 +21,17 @@ public class GatewayActivity extends Activity {
  }};
  public void onCreate(Bundle b){super.onCreate(b);
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,56,24,24);
-  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.1");title.setTextSize(24);l.addView(title);
-  TextView info=new TextView(this);info.setText("Solo numeri di prova. SMS dalla SIM; WhatsApp richiede conferma manuale. Nessuna connessione al gestionale.");l.addView(info);
+  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.2");title.setTextSize(24);l.addView(title);
+  TextView info=new TextView(this);info.setText("Solo numeri di prova. SMS dalla SIM; WhatsApp richiede conferma manuale. Coda remota di test separata.");l.addView(info);
   phone=new EditText(this);phone.setHint("+39...");phone.setInputType(3);l.addView(phone);
   body=new EditText(this);body.setHint("Messaggio di prova");body.setText("Test Arianna Gateway");l.addView(body);
   sms=new Button(this);sms.setText("Invia SMS di prova");l.addView(sms);sms.setOnClickListener(v->confirmSms());
   wa=new Button(this);wa.setText("Apri WhatsApp Business");l.addView(wa);wa.setOnClickListener(v->openWa());
-  status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
+  endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setText("https://snappy-darkslateblue-porpoise-64.hostingersite.com/gateway_test.php");l.addView(endpoint);
+ token=new EditText(this);token.setHint("Token dispositivo");token.setInputType(129);l.addView(token);
+ Button start=new Button(this);start.setText("Avvia coda remota TEST");l.addView(start);start.setOnClickListener(v->{if(checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.SEND_SMS},7);return;}try{String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();if(!url.equals("https://snappy-darkslateblue-porpoise-64.hostingersite.com/gateway_test.php")||!key.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("URL o token non valido");Intent i=new Intent(this,GatewayService.class).putExtra("url",url).putExtra("token",key);startForegroundService(i);status.setText("Gateway avviato: controlla la notifica Android.");}catch(Exception e){status.setText(e.getMessage());}});
+ Button stop=new Button(this);stop.setText("Ferma coda remota");l.addView(stop);stop.setOnClickListener(v->stopService(new Intent(this,GatewayService.class)));
+ status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
   IntentFilter f=new IntentFilter();f.addAction(SENT);f.addAction(DELIVERED);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f);
  }
