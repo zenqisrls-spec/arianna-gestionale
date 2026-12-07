@@ -33,8 +33,23 @@ try {
    $id=$j['id']??'';$state=$j['state']??'';
    if(!isset($s['jobs'][$id])||!in_array($state,['submitted','sent','failed','unknown','wa_ready'],true))reply(422,['error'=>'invalid report']);
    $old=$s['jobs'][$id]['state'];
-   if(!in_array($old,['claimed','submitted','unknown',$state],true))reply(409,['error'=>'terminal state']);
-   $s['jobs'][$id]['state']=$state;$s['jobs'][$id]['updated']=$now;
+   // Accept the new WhatsApp lifecycle without downgrading a terminal result.
+   $channel=$s['jobs'][$id]['channel']??'sms';
+   $allowed=[
+     'claimed'=>['submitted','sent','failed','unknown','wa_ready'],
+     'wa_ready'=>['submitted','sent','failed','unknown'],
+     'submitted'=>['sent','failed','unknown'],
+     'unknown'=>['sent','failed']
+   ];
+   $valid=($state===$old)||in_array($state,$allowed[$old]??[],true);
+   if($channel!=='wa'&&$state==='wa_ready')$valid=false;
+   if($valid){
+     $s['jobs'][$id]['state']=$state;$s['jobs'][$id]['updated']=$now;
+   }else{
+     // Acknowledge stale reports so the device cannot get stuck retrying one forever.
+     // Preserve the recorded result; never enqueue or retry a send here.
+     $out['ignored']=true;$out['state']=$old;
+   }
  }elseif($op==='status'){
    $out['heartbeat']=$s['heartbeat'];$out['jobs']=array_values($s['jobs']);
  }else reply(400,['error'=>'invalid operation']);
