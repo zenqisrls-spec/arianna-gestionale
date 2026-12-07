@@ -21,7 +21,7 @@ public class GatewayActivity extends Activity {
  }};
  public void onCreate(Bundle b){super.onCreate(b);
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,56,24,24);
-  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.5");title.setTextSize(24);l.addView(title);
+  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.6");title.setTextSize(24);l.addView(title);
   TextView info=new TextView(this);info.setText("SMS dalla SIM. WhatsApp automatico sperimentale, solo a schermo sbloccato e numero verificabile.");l.addView(info);
   phone=new EditText(this);phone.setHint("+39...");phone.setInputType(3);l.addView(phone);
   body=new EditText(this);body.setHint("Messaggio di prova");body.setText("Test Arianna Gateway");l.addView(body);
@@ -34,6 +34,8 @@ public class GatewayActivity extends Activity {
  CheckBox auto=new CheckBox(this);auto.setText("Invio automatico WhatsApp (sperimentale)");auto.setChecked(getSharedPreferences("gateway_config",0).getBoolean("wa_auto",false));l.addView(auto);
  auto.setOnCheckedChangeListener((v,on)->{getSharedPreferences("gateway_config",0).edit().putBoolean("wa_auto",on).commit();if(on){new AlertDialog.Builder(this).setTitle("Invio automatico WhatsApp").setMessage("Consenti ad Arianna di aprire la chat e premere Invia per i messaggi in coda, solo se numero e testo coincidono. Non è un'integrazione ufficiale WhatsApp. Gli esiti incerti non sono reinviati.").setNegativeButton("Annulla",(d,w)->auto.setChecked(false)).setPositiveButton("Impostazioni",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))).show();}});
  Button access=new Button(this);access.setText("Impostazioni accessibilità WhatsApp");l.addView(access);access.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+ Button contacts=new Button(this);contacts.setText("Consenti verifica contatti (facoltativo)");l.addView(contacts);contacts.setOnClickListener(v->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},9));
+ Button diagnostic=new Button(this);diagnostic.setText("Ultimo esito WhatsApp");l.addView(diagnostic);diagnostic.setOnClickListener(v->{android.content.SharedPreferences d=getSharedPreferences("wa_diagnostic",0);status.setText(d.getString("state","Nessun esito")+" — "+d.getString("last","Nessuna diagnostica"));});
  WaQueue.migrate(this); Button pending=new Button(this);pending.setText("Apri prossimo WhatsApp in attesa");l.addView(pending);pending.setOnClickListener(v->nextWa()); Button done=new Button(this);done.setText("Conferma WhatsApp inviato manualmente");l.addView(done);done.setOnClickListener(v->{if(activeWaId.isEmpty()){status.setText("Apri prima il messaggio dalla coda.");return;}String id=activeWaId;new AlertDialog.Builder(this).setTitle("Conferma invio").setMessage("Hai verificato personalmente che il messaggio è stato inviato nella chat corretta?").setNegativeButton("No",null).setPositiveButton("Sì",(d,w)->{if(WaQueue.done(this,id)){activeWaId="";status.setText("Confermato manualmente. WhatsApp residui: "+WaQueue.pending(this).size());}else status.setText("Salvataggio non riuscito");}).show();}); status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
   IntentFilter f=new IntentFilter();f.addAction(SENT);f.addAction(DELIVERED);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f);
