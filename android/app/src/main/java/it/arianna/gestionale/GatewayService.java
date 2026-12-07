@@ -30,13 +30,13 @@ public class GatewayService extends Service {
  void poll()throws Exception{
  if(!running)return;
  android.content.SharedPreferences results=getSharedPreferences("gateway_test",0);for(java.util.Map.Entry<String,?> entry:results.getAll().entrySet()){String k=entry.getKey();if(k.matches("[a-f0-9]{32}_result")){report(k.substring(0,32),(String)entry.getValue());results.edit().remove(k).commit();}}
- JSONObject job=post(new JSONObject().put("op","poll")).optJSONObject("job");if(job==null){show(!WaQueue.pending(this).isEmpty()?"Connesso — WhatsApp da confermare nell’app":"Connesso — in attesa di test");return;}
+ JSONObject job=post(new JSONObject().put("op","poll")).optJSONObject("job");if(job==null){WaAutomation.kick();show(!WaQueue.pending(this).isEmpty()?"Connesso — WhatsApp da confermare nell’app":"Connesso — in attesa di test");return;}
  String id=job.getString("id"),phone=job.getString("phone"),message=job.getString("message");
  if(!id.matches("[a-f0-9]{32}")||!phone.matches("\\+39[0-9]{8,11}")||message.length()>480){report(id,"failed");return;}
  android.content.SharedPreferences prefs=getSharedPreferences("gateway_test",0);
  if(prefs.contains(id)){report(id,"unknown");return;}
  if(!prefs.edit().putString(id,"claimed").commit()){report(id,"failed");return;}
- if(!job.getString("channel").equals("sms")){if(!WaQueue.add(this,id,phone,message,job.optLong("created",System.currentTimeMillis()/1000))){report(id,"unknown");return;}report(id,"wa_ready");show("WhatsApp: conferma manuale necessaria");return;}
+ if(!job.getString("channel").equals("sms")){if(!WaQueue.add(this,id,phone,message,job.optLong("created",System.currentTimeMillis()/1000))){report(id,"unknown");return;}report(id,"wa_ready");WaAutomation.kick();show("WhatsApp: in coda");return;}
  SmsManager sm=SmsManager.getDefault();ArrayList<String> parts=sm.divideMessage(message);
  ArrayList<PendingIntent> sent=new ArrayList<>();
  for(int n=0;n<parts.size();n++){Intent cb=new Intent(this,GatewayResultReceiver.class).setData(Uri.parse("ariannagateway://"+id+"/"+n)).putExtra("id",id).putExtra("part",n).putExtra("total",parts.size());sent.add(PendingIntent.getBroadcast(this,0,cb,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT));}
