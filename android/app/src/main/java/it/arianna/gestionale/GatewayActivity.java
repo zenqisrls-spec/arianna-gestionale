@@ -1,0 +1,46 @@
+package it.arianna.gestionale;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.telephony.SmsManager;
+import android.view.*;
+import android.widget.*;
+import java.util.ArrayList;
+import java.util.UUID;
+
+public class GatewayActivity extends Activity {
+ EditText phone,body; TextView status; Button sms,wa;
+ static final String SENT="it.arianna.gateway.SENT", DELIVERED="it.arianna.gateway.DELIVERED";
+ BroadcastReceiver receiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
+  String id=i.getStringExtra("id"); int part=i.getIntExtra("part",0), total=i.getIntExtra("total",1);
+  String result=(getResultCode()==Activity.RESULT_OK?(SENT.equals(i.getAction())?"Spedito alla rete":"Consegna segnalata dalla rete"):"Errore codice "+getResultCode());
+  status.append("\n"+result+" — "+(part+1)+"/"+total+" ["+id+"]");
+ }};
+ public void onCreate(Bundle b){super.onCreate(b);
+  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,56,24,24);
+  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.1");title.setTextSize(24);l.addView(title);
+  TextView info=new TextView(this);info.setText("Solo numeri di prova. SMS dalla SIM; WhatsApp richiede conferma manuale. Nessuna connessione al gestionale.");l.addView(info);
+  phone=new EditText(this);phone.setHint("+39...");phone.setInputType(3);l.addView(phone);
+  body=new EditText(this);body.setHint("Messaggio di prova");body.setText("Test Arianna Gateway");l.addView(body);
+  sms=new Button(this);sms.setText("Invia SMS di prova");l.addView(sms);sms.setOnClickListener(v->confirmSms());
+  wa=new Button(this);wa.setText("Apri WhatsApp Business");l.addView(wa);wa.setOnClickListener(v->openWa());
+  status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
+  IntentFilter f=new IntentFilter();f.addAction(SENT);f.addAction(DELIVERED);
+  if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f);
+ }
+ String number(){String n=phone.getText().toString().replaceAll("[\\s()-]","");if(!n.matches("\\+[1-9][0-9]{7,14}"))throw new IllegalArgumentException("Inserisci il numero con prefisso internazionale, es. +39");return n;}
+ String message(){String m=body.getText().toString();if(m.trim().isEmpty()||m.length()>1000)throw new IllegalArgumentException("Testo obbligatorio, massimo 1000 caratteri");return m;}
+ void confirmSms(){try{String n=number(),m=message();new AlertDialog.Builder(this).setTitle("Conferma SMS").setMessage("Inviare al numero "+n+"? Possibili costi SIM.").setNegativeButton("Annulla",null).setPositiveButton("Invia",(d,w)->send(n,m)).show();}catch(Exception e){status.setText(e.getMessage());}}
+ void send(String n,String m){if(checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.SEND_SMS},7);status.setText("Dopo il consenso premi nuovamente Invia.");return;}try{
+ SmsManager manager=SmsManager.getDefault();ArrayList<String> parts=manager.divideMessage(m);ArrayList<PendingIntent> sent=new ArrayList<>(),delivered=new ArrayList<>();String id=UUID.randomUUID().toString().substring(0,8);
+ for(int j=0;j<parts.size();j++){sent.add(pi(SENT,id,j,parts.size()));delivered.add(pi(DELIVERED,id,j,parts.size()));}
+ status.setText("Richiesta alla SIM: "+id+" — attendere esito, non reinviare.");
+ manager.sendMultipartTextMessage(n,null,parts,sent,delivered);
+ }catch(Exception e){status.append("\nErrore: "+e.getMessage());}}
+ PendingIntent pi(String action,String id,int j,int total){Intent i=new Intent(action).setPackage(getPackageName()).setData(Uri.parse("ariannagateway://"+id+"/"+j+"/"+action)).putExtra("id",id).putExtra("part",j).putExtra("total",total);return PendingIntent.getBroadcast(this,0,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);}
+ void openWa(){try{String n=number(),m=message();Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+n.substring(1)+"?text="+Uri.encode(m)));i.setPackage("com.whatsapp.w4b");startActivity(i);status.setText("Chat aperta: conferma manualmente. Invio non verificato.");}catch(Exception e){status.setText("WhatsApp Business non disponibile o dati non validi: "+e.getMessage());}}
+ protected void onDestroy(){unregisterReceiver(receiver);super.onDestroy();}
+}
