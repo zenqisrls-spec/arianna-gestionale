@@ -28,6 +28,7 @@ public class GatewayService extends Service {
  void report(String id,String state)throws Exception{post(new JSONObject().put("op","report").put("id",id).put("state",state));}
  void poll()throws Exception{
  if(!running)return;
+ android.content.SharedPreferences results=getSharedPreferences("gateway_test",0);for(java.util.Map.Entry<String,?> entry:results.getAll().entrySet()){String k=entry.getKey();if(k.matches("[a-f0-9]{32}_result")){report(k.substring(0,32),(String)entry.getValue());results.edit().remove(k).commit();}}
  JSONObject job=post(new JSONObject().put("op","poll")).optJSONObject("job");if(job==null){show("Connesso — in attesa di test");return;}
  String id=job.getString("id"),phone=job.getString("phone"),message=job.getString("message");
  if(!id.matches("[a-f0-9]{32}")||!phone.matches("\\+39[0-9]{8,11}")||message.length()>480){report(id,"failed");return;}
