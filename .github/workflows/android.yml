@@ -69,8 +69,9 @@ jobs:
           "$BT/apksigner" verify --verbose --print-certs dist/Arianna-Gateway-TEST.apk
 
       - name: Carica APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
-          name: Arianna-Gateway-TEST-APK
+          name: Arianna-Gateway-TEST-build-${{ github.run_id }}
           path: dist/Arianna-Gateway-TEST.apk
           if-no-files-found: error
+          retention-days: 30
