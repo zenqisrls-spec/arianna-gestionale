@@ -3,7 +3,7 @@ name: Compilazione Arianna APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [messaging-gateway]
 
 permissions:
   contents: read
@@ -65,12 +65,12 @@ jobs:
           BT="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p dist
           "$BT/zipalign" -f -P 16 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/arianna-aligned.apk"
-          "$BT/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias arianna --ks-pass env:ARIANNA_KEYSTORE_PASSWORD --key-pass env:ARIANNA_KEYSTORE_PASSWORD --out dist/Il-filo-di-Arianna.apk "$RUNNER_TEMP/arianna-aligned.apk"
-          "$BT/apksigner" verify --verbose --print-certs dist/Il-filo-di-Arianna.apk
+          "$BT/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias arianna --ks-pass env:ARIANNA_KEYSTORE_PASSWORD --key-pass env:ARIANNA_KEYSTORE_PASSWORD --out dist/Arianna-Gateway-TEST.apk "$RUNNER_TEMP/arianna-aligned.apk"
+          "$BT/apksigner" verify --verbose --print-certs dist/Arianna-Gateway-TEST.apk
 
       - name: Carica APK
         uses: actions/upload-artifact@v4
         with:
-          name: Arianna-Gestionale-APK
-          path: dist/Il-filo-di-Arianna.apk
+          name: Arianna-Gateway-TEST-APK
+          path: dist/Arianna-Gateway-TEST.apk
           if-no-files-found: error
