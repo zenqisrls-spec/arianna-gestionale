@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 public class GatewayActivity extends Activity {
- EditText phone,body,endpoint,token; TextView status; Button sms,wa;
+ EditText phone,body,endpoint,token; String activeWaId=""; TextView status; Button sms,wa;
  static final String SENT="it.arianna.gateway.SENT", DELIVERED="it.arianna.gateway.DELIVERED";
  BroadcastReceiver receiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   String id=i.getStringExtra("id"); int part=i.getIntExtra("part",0), total=i.getIntExtra("total",1);
@@ -21,7 +21,7 @@ public class GatewayActivity extends Activity {
  }};
  public void onCreate(Bundle b){super.onCreate(b);
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,56,24,24);
-  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.3");title.setTextSize(24);l.addView(title);
+  TextView title=new TextView(this);title.setText("Arianna Messaging Gateway — TEST 0.4");title.setTextSize(24);l.addView(title);
   TextView info=new TextView(this);info.setText("Solo numeri di prova. SMS dalla SIM; WhatsApp richiede conferma manuale. Coda remota di test separata.");l.addView(info);
   phone=new EditText(this);phone.setHint("+39...");phone.setInputType(3);l.addView(phone);
   body=new EditText(this);body.setHint("Messaggio di prova");body.setText("Test Arianna Gateway");l.addView(body);
@@ -31,10 +31,13 @@ public class GatewayActivity extends Activity {
  token=new EditText(this);token.setHint("Token dispositivo");token.setInputType(129);token.setText(getSharedPreferences("gateway_config",0).getString("token",""));l.addView(token); if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},8);
  Button start=new Button(this);start.setText("Avvia coda remota TEST");l.addView(start);start.setOnClickListener(v->{if(checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.SEND_SMS},7);return;}try{String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();if(!url.equals("https://snappy-darkslateblue-porpoise-64.hostingersite.com/gateway_test.php")||!key.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("URL o token non valido");getSharedPreferences("gateway_config",0).edit().putString("token",key).putString("url",url).putBoolean("enabled",true).commit();Intent i=new Intent(this,GatewayService.class).putExtra("url",url).putExtra("token",key);startForegroundService(i);status.setText("Gateway avviato: controlla la notifica Android.");}catch(Exception e){status.setText(e.getMessage());}});
  Button stop=new Button(this);stop.setText("Ferma coda remota");l.addView(stop);stop.setOnClickListener(v->{getSharedPreferences("gateway_config",0).edit().putBoolean("enabled",false).commit();stopService(new Intent(this,GatewayService.class));status.setText("Gateway fermato");});
- Button pending=new Button(this);pending.setText("WhatsApp remoto in attesa");l.addView(pending);pending.setOnClickListener(v->{android.content.SharedPreferences q=getSharedPreferences("gateway_wa",0);String n=q.getString("phone",""),m=q.getString("message","");if(n.isEmpty()){status.setText("Nessuna richiesta WhatsApp");return;}phone.setText(n);body.setText(m);openWa();}); status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
+ WaQueue.migrate(this); Button pending=new Button(this);pending.setText("Apri prossimo WhatsApp in attesa");l.addView(pending);pending.setOnClickListener(v->nextWa()); Button done=new Button(this);done.setText("Conferma WhatsApp inviato manualmente");l.addView(done);done.setOnClickListener(v->{if(activeWaId.isEmpty()){status.setText("Apri prima il messaggio dalla coda.");return;}String id=activeWaId;new AlertDialog.Builder(this).setTitle("Conferma invio").setMessage("Hai verificato personalmente che il messaggio è stato inviato nella chat corretta?").setNegativeButton("No",null).setPositiveButton("Sì",(d,w)->{if(WaQueue.done(this,id)){activeWaId="";status.setText("Confermato manualmente. WhatsApp residui: "+WaQueue.pending(this).size());}else status.setText("Salvataggio non riuscito");}).show();}); status=new TextView(this);l.addView(status);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);
   IntentFilter f=new IntentFilter();f.addAction(SENT);f.addAction(DELIVERED);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f);
+  if(getIntent().getBooleanExtra("open_wa",false))nextWa();
  }
+ protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(i.getBooleanExtra("open_wa",false))nextWa();}
+ void nextWa(){java.util.ArrayList<org.json.JSONObject> q=WaQueue.pending(this);if(q.isEmpty()){status.setText("Nessun WhatsApp in attesa");return;}org.json.JSONObject j=q.get(0);activeWaId=j.optString("id");phone.setText(j.optString("phone"));body.setText(j.optString("message"));openWa();}
  String number(){String n=phone.getText().toString().replaceAll("[\\s()-]","");if(!n.matches("\\+[1-9][0-9]{7,14}"))throw new IllegalArgumentException("Inserisci il numero con prefisso internazionale, es. +39");return n;}
  String message(){String m=body.getText().toString();if(m.trim().isEmpty()||m.length()>1000)throw new IllegalArgumentException("Testo obbligatorio, massimo 1000 caratteri");return m;}
  void confirmSms(){try{String n=number(),m=message();new AlertDialog.Builder(this).setTitle("Conferma SMS").setMessage("Inviare al numero "+n+"? Possibili costi SIM.").setNegativeButton("Annulla",null).setPositiveButton("Invia",(d,w)->send(n,m)).show();}catch(Exception e){status.setText(e.getMessage());}}
