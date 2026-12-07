@@ -6,7 +6,7 @@ header('Cache-Control: no-store');
 function reply(int $code,array $v): never { http_response_code($code); echo json_encode($v,JSON_UNESCAPED_UNICODE); exit; }
 try {
  if (($_SERVER['REQUEST_METHOD']??'')!=='POST') reply(405,['error'=>'POST required']);
- $cfg=require dirname(__DIR__,2).'/private/arianna-gateway-test.php';
+ $cfg=require dirname(__DIR__).'/private/arianna-gateway-test.php';
  if(!is_array($cfg)||!preg_match('/^[a-f0-9]{64}$/D',$cfg['device_token']??'')||!preg_match('/^[a-f0-9]{64}$/D',$cfg['admin_token']??'')||!preg_match('/^\+39[0-9]{8,11}$/D',$cfg['test_phone']??'')) reply(503,['error'=>'configuration invalid']);
  $auth=$_SERVER['HTTP_AUTHORIZATION']??'';
  $body=file_get_contents('php://input',false,null,0,8193);
@@ -15,7 +15,7 @@ try {
  $op=$j['op']??'';
  $admin=in_array($op,['enqueue','status'],true);
  if(!hash_equals('Bearer '.$cfg[$admin?'admin_token':'device_token'],$auth))reply(401,['error'=>'unauthorized']);
- $dir=dirname(__DIR__,2).'/private';
+ $dir=dirname(__DIR__).'/private';
  $file=$dir.'/arianna-gateway-test-state.json';
  $lock=fopen($dir.'/arianna-gateway-test.lock','c');
  if(!$lock||!flock($lock,LOCK_EX))reply(503,['error'=>'lock']);
