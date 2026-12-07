@@ -3,7 +3,7 @@ name: Compilazione Arianna APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, messaging-integration]
 
 permissions:
   contents: read
@@ -71,6 +71,6 @@ jobs:
       - name: Carica APK
         uses: actions/upload-artifact@v4
         with:
-          name: Arianna-Gestionale-APK
+          name: Arianna-Gestionale-APK-${{ github.run_id }}
           path: dist/Il-filo-di-Arianna.apk
           if-no-files-found: error
