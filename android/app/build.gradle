@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
  namespace 'it.arianna.gestionale'
  compileSdk 35
- defaultConfig { applicationId 'it.arianna.gateway'; minSdk 26; targetSdk 35; versionCode 105; versionName '0.5' }
+ defaultConfig { applicationId 'it.arianna.gateway'; minSdk 26; targetSdk 35; versionCode 106; versionName '0.6' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
